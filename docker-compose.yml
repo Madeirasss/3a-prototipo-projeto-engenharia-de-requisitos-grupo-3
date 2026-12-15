@@ -1,0 +1,72 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: gic-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-gic_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gic_dev_password_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-gic_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - gic_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-gic_user} -d ${POSTGRES_DB:-gic_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: gic-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://gic_user:gic_dev_password_change_me@db:5432/gic_db}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-jwt-secret-alterar-em-producao-min-32-chars}
+      SESSION_IDLE_TIMEOUT_MINUTES: ${SESSION_IDLE_TIMEOUT_MINUTES:-30}
+      MAX_LOGIN_ATTEMPTS: ${MAX_LOGIN_ATTEMPTS:-5}
+      ACCOUNT_LOCKOUT_MINUTES: ${ACCOUNT_LOCKOUT_MINUTES:-15}
+      COFRE_ENCRYPTION_KEY: ${COFRE_ENCRYPTION_KEY:-}
+      ED25519_PRIVATE_KEY_PEM: ${ED25519_PRIVATE_KEY_PEM:-}
+      STORAGE_ROOT: /storage
+      AI_DETECTOR_MODE: ${AI_DETECTOR_MODE:-huggingface}
+      AI_MODEL_NAME: ${AI_MODEL_NAME:-Ateeqq/ai-vs-human-image-detector}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-45}
+      AI_VIDEO_MAX_FRAMES: ${AI_VIDEO_MAX_FRAMES:-5}
+      ORGANIZACAO_RESPONSAVEL: ${ORGANIZACAO_RESPONSAVEL:-Redação GIC (Organização de Comunicação Social)}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:5173}
+      AUTO_SEED: ${AUTO_SEED:-true}
+      HF_HOME: /hf_cache
+    ports:
+      - "8000:8000"
+    volumes:
+      - gic_storage:/storage
+      - gic_hf_cache:/hf_cache
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: gic-frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+
+volumes:
+  gic_pgdata:
+  gic_storage:
+  gic_hf_cache:

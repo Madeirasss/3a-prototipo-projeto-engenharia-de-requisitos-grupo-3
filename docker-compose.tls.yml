@@ -1,0 +1,10 @@
+# Overlay opcional para ativar TLS 1.2+ (RNF-06) via Nginx com certificados locais.
+# Uso: docker compose -f docker-compose.yml -f docker-compose.tls.yml up --build
+services:
+  frontend:
+    ports:
+      - "3000:80"
+      - "3443:443"
+    volumes:
+      - ./infra/nginx/tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/certs:/etc/nginx/certs:ro
